@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lua IDE - ESP32 Development</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TOOLBAR -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <header class="toolbar">
+        <div class="toolbar-left">
+            <h1 class="app-title">🔷 Lua IDE</h1>
+        </div>
+
+        <div class="toolbar-center">
+            <div class="dropdown-group">
+                <label for="product-dropdown">Product:</label>
+                <select id="product-dropdown" class="toolbar-dropdown">
+                    <option>Loading...</option>
+                </select>
+            </div>
+
+            <div class="dropdown-group">
+                <label for="project-dropdown">Project:</label>
+                <select id="project-dropdown" class="toolbar-dropdown">
+                    <option>Loading...</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="toolbar-right">
+            <button id="btn-toggle-api-docs" class="toolbar-btn" title="Toggle API Documentation">
+                📖 API
+            </button>
+            <button id="btn-connect" class="toolbar-btn" title="Connect to ESP32">
+                🔌 Connect
+            </button>
+            <button id="btn-execute" class="toolbar-btn" title="Execute current file (Ctrl+Enter)">
+                ▶ Execute
+            </button>
+            <button id="btn-stop" class="toolbar-btn" title="Stop execution" disabled>
+                ⏹ Stop
+            </button>
+            <button id="btn-backup" class="toolbar-btn" title="Full IDE Backup">
+                💾 Backup
+            </button>
+            <button id="btn-restore" class="toolbar-btn" title="Restore from Backup">
+                📥 Restore
+            </button>
+        </div>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- MAIN LAYOUT -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="main-container">
+        <!-- ─────────────────────────────────────────────────────── -->
+        <!-- ACTIVITY BAR (VS Code style) -->
+        <!-- ─────────────────────────────────────────────────────── -->
+        <aside class="activity-bar">
+            <div class="activity-bar-items">
+                <button class="activity-item active" data-panel="projects" title="Projects (Ctrl+Shift+E)">
+                    <span class="activity-icon">📁</span>
+                </button>
+                <button class="activity-item" data-panel="products" title="Products">
+                    <span class="activity-icon">🔷</span>
+                </button>
+                <button class="activity-item" data-panel="debug" title="Debug (Coming Soon)">
+                    <span class="activity-icon">🐛</span>
+                </button>
+            </div>
+            <div class="activity-bar-bottom">
+                <button class="activity-item" data-panel="settings" title="Settings">
+                    <span class="activity-icon">⚙️</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ─────────────────────────────────────────────────────── -->
+        <!-- SIDE PANEL (Content changes based on active view) -->
+        <!-- ─────────────────────────────────────────────────────── -->
+        <aside class="side-panel">
+            <!-- Projects Panel -->
+            <div id="panel-projects" class="panel-content active">
+                <div class="panel-header">
+                    <h2>PROJECTS</h2>
+                    <button id="btn-collapse-sidebar" class="collapse-btn" title="Collapse sidebar">◀</button>
+                </div>
+
+                <div class="panel-body">
+                    <div id="file-explorer" class="file-tree">
+                        <!-- Populated by app.js -->
+                    </div>
+                    <div class="panel-actions">
+                        <button id="btn-new-project" class="action-btn" title="New Project">
+                            ➕ New Project
+                        </button>
+                        <button id="btn-new-file" class="action-btn" title="New File in Project">
+                            ➕ New File
+                        </button>
+                        <button id="btn-import-project" class="action-btn" title="Import Project">
+                            📥 Import
+                        </button>
+                        <button id="btn-export-project" class="action-btn" title="Export Project">
+                            📤 Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Panel -->
+            <div id="panel-products" class="panel-content">
+                <div class="panel-header">
+                    <h2>PRODUCTS</h2>
+                </div>
+
+                <div class="panel-body">
+                    <div id="products-list" class="products-tree">
+                        <!-- Populated by app.js -->
+                    </div>
+                    <div class="panel-actions">
+                        <button id="btn-new-product" class="action-btn" title="New Product">
+                            ➕ New Product
+                        </button>
+                        <button id="btn-import-product" class="action-btn" title="Import Product">
+                            📥 Import
+                        </button>
+                        <button id="btn-export-product" class="action-btn" title="Export Product">
+                            📤 Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Debug Panel (Future) -->
+            <div id="panel-debug" class="panel-content">
+                <div class="panel-header">
+                    <h2>DEBUG</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="panel-placeholder">
+                        Debug panel coming in Phase 5 (BLE Integration)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Panel -->
+            <div id="panel-settings" class="panel-content">
+                <div class="panel-header">
+                    <h2>SETTINGS</h2>
+                    <button id="btn-collapse-sidebar" class="collapse-btn" title="Collapse sidebar">◀</button>
+                </div>
+                <div class="panel-body">
+                    <div class="settings-panel-content">
+                        <!-- Editor Settings -->
+                        <div class="settings-section">
+                            <h3 class="settings-section-title">Editor</h3>
+
+                            <label for="sidebar-setting-font-size">Font Size:</label>
+                            <select id="sidebar-setting-font-size" class="modal-select">
+                                <option value="12">12px</option>
+                                <option value="13">13px</option>
+                                <option value="14" selected>14px (Default)</option>
+                                <option value="15">15px</option>
+                                <option value="16">16px</option>
+                                <option value="18">18px</option>
+                                <option value="20">20px</option>
+                            </select>
+
+                            <label for="sidebar-setting-tab-size">Tab Size:</label>
+                            <select id="sidebar-setting-tab-size" class="modal-select">
+                                <option value="2">2 spaces</option>
+                                <option value="4" selected>4 spaces (Default)</option>
+                                <option value="8">8 spaces</option>
+                            </select>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-word-wrap">
+                                <span>Word Wrap</span>
+                            </label>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-minimap" checked>
+                                <span>Show Minimap</span>
+                            </label>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-line-numbers" checked>
+                                <span>Show Line Numbers</span>
+                            </label>
+                        </div>
+
+                        <!-- Theme Settings -->
+                        <div class="settings-section">
+                            <h3 class="settings-section-title">Theme</h3>
+
+                            <label for="sidebar-setting-theme">Editor Theme:</label>
+                            <select id="sidebar-setting-theme" class="modal-select">
+                                <option value="vs-dark" selected>Dark (Default)</option>
+                                <option value="vs-light">Light</option>
+                                <option value="hc-black">High Contrast Dark</option>
+                            </select>
+                        </div>
+
+                        <!-- Auto-Save Settings -->
+                        <div class="settings-section">
+                            <h3 class="settings-section-title">Auto-Save</h3>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-auto-save" checked>
+                                <span>Enable Auto-Save</span>
+                            </label>
+
+                            <label for="sidebar-setting-auto-save-delay">Auto-Save Delay (ms):</label>
+                            <select id="sidebar-setting-auto-save-delay" class="modal-select">
+                                <option value="250">250ms</option>
+                                <option value="500" selected>500ms (Default)</option>
+                                <option value="1000">1000ms (1 second)</option>
+                                <option value="2000">2000ms (2 seconds)</option>
+                            </select>
+                        </div>
+
+                        <!-- Console Settings -->
+                        <div class="settings-section">
+                            <h3 class="settings-section-title">Console</h3>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-console-timestamps" checked>
+                                <span>Show Timestamps</span>
+                            </label>
+
+                            <label class="settings-checkbox">
+                                <input type="checkbox" id="sidebar-setting-ble-autoclear" checked>
+                                <span>Auto-Clear BLE Output on Execute</span>
+                            </label>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="panel-actions">
+                            <button id="btn-settings-sidebar-reset" class="action-btn" title="Reset to Defaults">
+                                ↺ Reset to Defaults
+                            </button>
+                        </div>
+
+                        <!-- About Section -->
+                        <div class="settings-section">
+                            <h3 class="settings-section-title">About</h3>
+                            <p class="settings-about">
+                                <strong>Lua IDE for ESP32</strong><br>
+                                Version 1.0.0<br>
+                                Built with Monaco Editor & Web Bluetooth
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Resize handle for side panel -->
+        <div id="resize-handle-side" class="resize-handle resize-handle-vertical"></div>
+
+        <!-- ─────────────────────────────────────────────────────── -->
+        <!-- CENTER PANEL: Editor + Console -->
+        <!-- ─────────────────────────────────────────────────────── -->
+        <div class="editor-and-console">
+            <main class="editor-container">
+                <!-- Editor Tabs -->
+                <div class="editor-tabs">
+                    <div id="tabs-list" class="tabs-list">
+                        <!-- Tabs populated dynamically -->
+                        <div class="tab active" data-file-id="placeholder">
+                            <span class="tab-name">main.lua</span>
+                            <button class="tab-close">×</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monaco Editor Area -->
+                <div id="editor" class="editor-area">
+                    <!-- Monaco editor will be mounted here -->
+                    <div class="editor-placeholder">
+                        <h2>Lua IDE</h2>
+                        <p>Loading editor...</p>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Resize handle for console -->
+            <div id="resize-handle-console" class="resize-handle resize-handle-horizontal"></div>
+
+            <!-- Console (below editor only) -->
+            <section class="console-panel">
+                <div class="console-header">
+                    <div class="console-tabs">
+                        <button class="console-tab active" data-tab="debug">🐛 Debug Console</button>
+                        <button class="console-tab" data-tab="ble">📡 BLE Output</button>
+                    </div>
+                    <div class="console-actions">
+                        <label class="console-checkbox" title="Auto-clear BLE Output on run">
+                            <input type="checkbox" id="chk-autoclear-ble" checked>
+                            <span>Auto-clear</span>
+                        </label>
+                        <button id="btn-copy-console" class="console-btn" title="Copy all">📋</button>
+                        <button id="btn-clear-console" class="console-btn" title="Clear active tab">🗑️</button>
+                        <button id="btn-collapse-console" class="collapse-btn" title="Collapse console">▼</button>
+                    </div>
+                </div>
+                <div class="console-content">
+                    <div id="console-output-debug" class="console-output active">
+                        <div class="console-line">
+                            <span class="console-timestamp">[00:00:00]</span>
+                            <span class="console-message">Lua IDE ready. Connect to ESP32 to begin.</span>
+                        </div>
+                    </div>
+                    <div id="console-output-ble" class="console-output">
+                        <div class="console-line">
+                            <span class="console-timestamp">[00:00:00]</span>
+                            <span class="console-message">BLE Output - awaiting connection...</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Resize handle for API docs -->
+        <div id="resize-handle-api" class="resize-handle resize-handle-vertical"></div>
+
+        <!-- ─────────────────────────────────────────────────────── -->
+        <!-- RIGHT SIDEBAR: API Documentation -->
+        <!-- ─────────────────────────────────────────────────────── -->
+        <aside class="sidebar sidebar-right">
+            <div class="sidebar-header">
+                <h2>API DOCUMENTATION</h2>
+                <button id="btn-collapse-apidocs" class="collapse-btn" title="Collapse documentation">▶</button>
+            </div>
+
+            <div class="sidebar-content">
+                <div class="docs-search">
+                    <input type="text" id="docs-search" placeholder="🔍 Search API..." class="search-input">
+                </div>
+                <div id="api-docs-content" class="docs-content">
+                    <!-- API documentation will be rendered here -->
+                    <p class="docs-placeholder">Select a product to view API documentation.</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- STATUS BAR -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <footer class="status-bar">
+        <div class="status-left">
+            <span id="connection-status" class="status-item">
+                🔴 Disconnected
+            </span>
+        </div>
+        <div class="status-center">
+            <span id="cursor-position" class="status-item">Ln 1, Col 1</span>
+            <span class="status-separator">|</span>
+            <span class="status-item">Lua</span>
+            <span class="status-separator">|</span>
+            <span id="active-file" class="status-item">main.lua</span>
+        </div>
+        <div class="status-right">
+            <span class="status-item">UTF-8</span>
+        </div>
+    </footer>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- MODALS (For Phase 2+) -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+
+    <!-- New Project Modal -->
+    <dialog id="modal-new-project" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Create New Project</h2>
+                <button class="modal-close">×</button>
+            </div>
+            <div class="modal-body">
+                <label for="project-name-input">Project Name:</label>
+                <input type="text" id="project-name-input" placeholder="My Project" class="modal-input">
+
+                <label for="project-product-select">Product:</label>
+                <select id="project-product-select" class="modal-select">
+                    <!-- Populated dynamically -->
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-cancel-new-project" class="modal-btn btn-secondary">Cancel</button>
+                <button id="btn-create-project" class="modal-btn btn-primary">Create</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Settings Modal -->
+    <dialog id="modal-settings" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                <button class="modal-close">×</button>
+            </div>
+            <div class="modal-body settings-body">
+                <!-- Editor Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Editor</h3>
+
+                    <label for="setting-font-size">Font Size:</label>
+                    <select id="setting-font-size" class="modal-select">
+                        <option value="12">12px</option>
+                        <option value="13">13px</option>
+                        <option value="14" selected>14px (Default)</option>
+                        <option value="15">15px</option>
+                        <option value="16">16px</option>
+                        <option value="18">18px</option>
+                        <option value="20">20px</option>
+                    </select>
+
+                    <label for="setting-tab-size">Tab Size:</label>
+                    <select id="setting-tab-size" class="modal-select">
+                        <option value="2">2 spaces</option>
+                        <option value="4" selected>4 spaces (Default)</option>
+                        <option value="8">8 spaces</option>
+                    </select>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-word-wrap">
+                        <span>Word Wrap</span>
+                    </label>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-minimap" checked>
+                        <span>Show Minimap</span>
+                    </label>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-line-numbers" checked>
+                        <span>Show Line Numbers</span>
+                    </label>
+                </div>
+
+                <!-- Theme Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Theme</h3>
+
+                    <label for="setting-theme">Editor Theme:</label>
+                    <select id="setting-theme" class="modal-select">
+                        <option value="vs-dark" selected>Dark (Default)</option>
+                        <option value="vs-light">Light</option>
+                        <option value="hc-black">High Contrast Dark</option>
+                    </select>
+                </div>
+
+                <!-- Auto-Save Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Auto-Save</h3>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-auto-save" checked>
+                        <span>Enable Auto-Save</span>
+                    </label>
+
+                    <label for="setting-auto-save-delay">Auto-Save Delay (ms):</label>
+                    <select id="setting-auto-save-delay" class="modal-select">
+                        <option value="250">250ms</option>
+                        <option value="500" selected>500ms (Default)</option>
+                        <option value="1000">1000ms (1 second)</option>
+                        <option value="2000">2000ms (2 seconds)</option>
+                    </select>
+                </div>
+
+                <!-- Console Settings -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">Console</h3>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-console-timestamps" checked>
+                        <span>Show Timestamps</span>
+                    </label>
+
+                    <label class="settings-checkbox">
+                        <input type="checkbox" id="setting-ble-autoclear" checked>
+                        <span>Auto-Clear BLE Output on Execute</span>
+                    </label>
+                </div>
+
+                <!-- About Section -->
+                <div class="settings-section">
+                    <h3 class="settings-section-title">About</h3>
+                    <p class="settings-about">
+                        <strong>Lua IDE for ESP32</strong><br>
+                        Version 1.0.0<br>
+                        Built with Monaco Editor & Web Bluetooth
+                    </p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-settings-reset" class="modal-btn btn-secondary">Reset to Defaults</button>
+                <button id="btn-settings-close" class="modal-btn btn-primary">Save & Close</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Welcome Screen (First-time users) -->
+    <div id="welcome-screen" class="welcome-overlay" style="display: none;">
+        <div class="welcome-dialog">
+            <div class="welcome-header">
+                <h1>🔷 Welcome to Lua IDE</h1>
+                <p>Your ESP32 development environment</p>
+            </div>
+            <div class="welcome-body">
+                <div class="welcome-feature">
+                    <span class="welcome-icon">📝</span>
+                    <div>
+                        <h3>Monaco Editor</h3>
+                        <p>Professional code editor with syntax highlighting and autocomplete</p>
+                    </div>
+                </div>
+                <div class="welcome-feature">
+                    <span class="welcome-icon">📡</span>
+                    <div>
+                        <h3>BLE Integration</h3>
+                        <p>Connect wirelessly to your ESP32 and execute Lua code instantly</p>
+                    </div>
+                </div>
+                <div class="welcome-feature">
+                    <span class="welcome-icon">💾</span>
+                    <div>
+                        <h3>Offline-First</h3>
+                        <p>All your projects are saved locally in your browser</p>
+                    </div>
+                </div>
+                <div class="welcome-feature">
+                    <span class="welcome-icon">📦</span>
+                    <div>
+                        <h3>Products & Projects</h3>
+                        <p>Organize code by hardware products with custom APIs</p>
+                    </div>
+                </div>
+            </div>
+            <div class="welcome-footer">
+                <label class="welcome-checkbox">
+                    <input type="checkbox" id="welcome-dont-show">
+                    <span>Don't show this again</span>
+                </label>
+                <button id="btn-welcome-close" class="welcome-btn">Get Started</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- HIDDEN FILE INPUTS (for import) -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <input type="file" id="file-input-import-project" accept=".json" style="display: none;">
+    <input type="file" id="file-input-import-product" accept=".json" style="display: none;">
+    <input type="file" id="file-input-restore-backup" accept=".json" style="display: none;">
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- SCRIPTS -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+
+    <!-- Monaco Editor (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+
+    <!-- JSZip Library (for binary file import/export) - LOCAL -->
+    <script src="js/jszip.min.js"
+            onload="console.log('✓ JSZip loaded:', typeof JSZip)"
+            onerror="console.error('✗ JSZip failed to load')"></script>
+
+    <!-- Application Scripts -->
+    <script type="module" src="js/app.js"></script>
+
+</body>
+</html>
